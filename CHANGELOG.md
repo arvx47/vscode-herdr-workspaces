@@ -5,6 +5,10 @@ Versions up to 0.1.2 were published as **Herdr Hub** (`sriharirao.herdr-hub`).
 
 From 0.4.0 this fork is published as **Herdr Workspaces** (`arvx47.herdr-workspaces`), separately from upstream Herdr Cockpit (`sriharirao.herdr-cockpit`, 0.2.x).
 
+## 0.5.0
+
+- **Agent rows written like an alias work.** A row of the agent list can put its variables first (`CLAUDE_CONFIG_DIR=~/.claude-work claude`), the way a shell alias writes it; such rows used to be skipped. A row that's still skipped now shows a warning with a button to open the list, instead of only a line in the output log.
+
 ## 0.4.29
 
 - **No more details dropdown on rows.** Agent and shell rows lose their chevron and always show their two lines; hover a row's second line to read all of it. Needs you cards still show the agent's screen.

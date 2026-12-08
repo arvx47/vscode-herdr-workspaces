@@ -23,6 +23,7 @@ const names = (r: { profiles: { name: string }[] }) => r.profiles.map((p) => p.n
       'Claude (personal)': 'claude',
       'Claude (second)': 'claude CLAUDE_CONFIG_DIR=~/.claude-second',
       'Codex (work)': '  codex   CODEX_HOME=~/.codex-work  ',
+      'Claude (alias)': 'CLAUDE_CONFIG_DIR=~/.claude-alias  claude',
       Hidden: '',
       Gemini: 'gemini',
       'No agent': 'CLAUDE_CONFIG_DIR=~/x',
@@ -31,15 +32,18 @@ const names = (r: { profiles: { name: string }[] }) => r.profiles.map((p) => p.n
     },
     home,
   );
-  assert.deepStrictEqual(names(list), ['Claude (personal)', 'Claude (second)', 'Codex (work)', 'Gemini'], 'no defaults added back; an empty row skipped');
+  assert.deepStrictEqual(names(list), ['Claude (personal)', 'Claude (second)', 'Codex (work)', 'Claude (alias)', 'Gemini'], 'no defaults added back; an empty row skipped');
   const by = (n: string) => list.profiles.find((p) => p.name === n)!;
   assert.deepStrictEqual(by('Claude (second)').env, { CLAUDE_CONFIG_DIR: path.join(home, '.claude-second') });
   assert.strictEqual(by('Claude (personal)').plain, false, 'renamed: its agents are named after the row');
   assert.strictEqual(by('Claude (personal)').slug, 'claude-personal');
   assert.deepStrictEqual(by('Codex (work)').env, { CODEX_HOME: path.join(home, '.codex-work') });
+  assert.deepStrictEqual(by('Claude (alias)').env, { CLAUDE_CONFIG_DIR: path.join(home, '.claude-alias') }, 'variables before the agent, like an alias');
+  assert.strictEqual(by('Claude (alias)').kind, 'claude');
   assert.strictEqual(by('Gemini').plain, true);
   assert.strictEqual(list.problems.length, 3, list.problems.join('\n'));
-  assert.deepStrictEqual(parseProfileSpec(''), { problem: 'starts with the agent (claude, codex, kiro, …), then NAME=value variables' });
+  assert.deepStrictEqual(parseProfileSpec(''), { problem: 'names one agent (claude, codex, kiro, …) and NAME=value variables' });
+  assert.ok('problem' in parseProfileSpec('claude codex'), 'two agents');
   console.log('✓ the table is the list: accounts, renames, mistakes skipped');
 }
 

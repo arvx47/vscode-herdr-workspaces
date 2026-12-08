@@ -2,7 +2,7 @@
   "name": "herdr-workspaces",
   "displayName": "%displayName%",
   "description": "%description%",
-  "version": "0.4.29",
+  "version": "0.5.0",
   "publisher": "arvx47",
   "icon": "media/icon.png",
   "galleryBanner": {

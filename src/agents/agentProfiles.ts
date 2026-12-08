@@ -92,10 +92,14 @@ export function readAgentProfiles(raw: unknown, home: string): { profiles: Agent
  * then its variables, e.g. `claude CLAUDE_CONFIG_DIR=~/.claude-work`. Undefined, with why, when it isn't.
  */
 export function parseProfileSpec(spec: string): { kind: string; env: Record<string, string> } | { problem: string } {
-  const [kind, ...vars] = spec.trim().split(/\s+/).filter(Boolean);
-  if (!kind || kind.includes('=')) {
-    return { problem: 'starts with the agent (claude, codex, kiro, …), then NAME=value variables' };
+  // The variables can come before the agent too, the way a shell alias writes them (NAME=value claude)
+  const words = spec.trim().split(/\s+/).filter(Boolean);
+  const kinds = words.filter((w) => !w.includes('='));
+  if (kinds.length !== 1) {
+    return { problem: 'names one agent (claude, codex, kiro, …) and NAME=value variables' };
   }
+  const kind = kinds[0];
+  const vars = words.filter((w) => w !== kind);
   const env: Record<string, string> = {};
   for (const v of vars) {
     const eq = v.indexOf('=');

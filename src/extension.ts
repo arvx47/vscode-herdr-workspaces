@@ -1357,6 +1357,15 @@ export function activate(ctx: vscode.ExtensionContext) {
       for (const problem of read.problems) {
         log.appendLine(problem);
       }
+      if (read.problems.length) {
+        // Only in the log, a skipped row just looked missing from the pickers
+        const open = 'Open Agents';
+        void vscode.window.showWarningMessage(`${MESSAGE_PREFIX}: skipped in the agent list: ${read.problems.join('; ')}`, open).then((pick) => {
+          if (pick === open) {
+            void vscode.commands.executeCommand('herdr.openAgents');
+          }
+        });
+      }
       setProfileNames(read.profiles.filter((p) => !p.plain));
       profiles = read.profiles;
     }
