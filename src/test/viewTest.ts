@@ -107,7 +107,6 @@ const sp = (id: string) => vs.spaces.find((x) => x.id === id)!;
 assert.strictEqual(vs.totals.agents, 5);
 assert.strictEqual(vs.totals.shells, 10);
 assert.deepStrictEqual(sp('w2').shells.map((x) => x.name), ['DB Tunnel', 'Git Review', 'reviewr', 'Cloud Login', 'Tab 5', 'Tab 6']);
-assert.strictEqual(sp('w2').shells.find((x) => x.id === 'w2:p8')!.tab, 'Git Review', 'tab chip when it differs from the name');
 assert.strictEqual(sp('w5').shells.find((x) => x.id === 'w5:p3')!.name, 'Tab 3', 'numbered tab, even while running (tab names must stay stable)');
 const kiro = sp('w4').agents[0];
 assert.deepStrictEqual([kiro.name, kiro.detail, kiro.headline], ['Kiro', undefined, 'What would you like to do next?'], 'kiro: ~/path title is dropped');
@@ -472,36 +471,21 @@ console.log('✓ usage: the Today line and Codex credits');
   const row = buildViewState({ ...inputs, model: { ...model, spaces: [{ ...model.spaces[0], tabs: [{ ...model.spaces[0].tabs[0], panes: [{ ...titled('claude-work', 'Fix the login bug'), id: 'w1:px', tokens: {}, status: 'idle' }] }] }] } as any });
   const r = row.spaces.flatMap((sp) => sp.agents)[0];
   assert.deepStrictEqual([r?.name, r?.agentName], ['Fix the login bug', 'Claude (work)']);
-  // Its details: a Herdr tab named after the agent is no chip, and with nothing else to show there's no chevron.
-  const rowIn = (tabLabel: string, extra: object = {}) =>
-    buildViewState({
-      ...inputs,
-      model: { ...model, spaces: [{ ...model.spaces[0], tabs: [{ ...model.spaces[0].tabs[0], label: tabLabel, panes: [{ ...titled('claude-work', 'Fix the login bug'), id: 'w1:px', tokens: {}, status: 'idle', cwd: model.spaces[0].cwd, ...extra }] }] }] } as any,
-    }).spaces.flatMap((sp) => sp.agents)[0];
-  for (const label of ['claude', 'Claude (work)', 'Fix the login bug', '2']) {
-    const plain = rowIn(label);
-    assert.strictEqual(plain?.tab, undefined, `no tab chip for a tab named ${label}`);
-    assert.strictEqual(plain?.more, false, `nothing to expand under a tab named ${label}`);
-  }
-  assert.deepStrictEqual([rowIn('Login work')?.tab, rowIn('Login work')?.more], ['Login work', true], 'a tab with its own name is a detail');
-  assert.strictEqual(rowIn('claude', { tokens: { model: 'opus' } })?.more, true, 'a model chip is a detail');
-  assert.strictEqual(rowIn('claude', { status: 'done' })?.more, false, 'a done agent with no screen read yet has nothing more');
-  // herdr.agentDescription = request: your last message is the row's line; a long one opens to show it whole.
+  // herdr.agentDescription = request: your last message is the row's line.
   const withRequest = (text: string) =>
     buildViewState({
       ...inputs,
       request: (id) => onlyFor(id === 'w1:px', text),
       model: { ...model, spaces: [{ ...model.spaces[0], tabs: [{ ...model.spaces[0].tabs[0], label: 'claude', panes: [{ ...titled('claude-work', 'Fix the login bug'), id: 'w1:px', tokens: {}, status: 'idle', cwd: model.spaces[0].cwd }] }] }] } as any,
     }).spaces.flatMap((sp) => sp.agents)[0];
-  assert.deepStrictEqual([withRequest('add a test')?.request, withRequest('add a test')?.more], ['add a test', false]);
-  assert.strictEqual(withRequest('please '.repeat(20))?.more, true, 'a long request opens to show it all');
-  // herdr.agentDescription = summary: Claude Haiku's summary comes through, and the row always opens to show it whole.
+  assert.strictEqual(withRequest('add a test')?.request, 'add a test');
+  // herdr.agentDescription = summary: Claude Haiku's summary comes through.
   const withSummary = buildViewState({
     ...inputs,
     summary: (id) => onlyFor(id === 'w1:px', { text: 'Fixing the login retry.', at: 5 }),
     model: { ...model, spaces: [{ ...model.spaces[0], tabs: [{ ...model.spaces[0].tabs[0], label: 'claude', panes: [{ ...titled('claude-work', 'Fix the login bug'), id: 'w1:px', tokens: {}, status: 'idle', cwd: model.spaces[0].cwd }] }] }] } as any,
   }).spaces.flatMap((sp) => sp.agents)[0];
-  assert.deepStrictEqual([withSummary?.summary, withSummary?.more], [{ text: 'Fixing the login retry.', at: 5 }, true]);
+  assert.deepStrictEqual(withSummary?.summary, { text: 'Fixing the login retry.', at: 5 });
   // An agent Herdr has no row's name for (the alias typed in a shell, or resumed by Herdr) takes the row of the
   // account its Claude runs in (setAccountRows()); a row's name and a name someone chose still win.
   const typed = (id: string, name: string | null, terminalTitle?: string) => ({ ...agent(name as string), id, terminalTitle }) as any;

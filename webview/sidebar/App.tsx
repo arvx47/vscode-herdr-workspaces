@@ -5,6 +5,7 @@ import type { ViewState } from '../../src/sidebar/viewState';
 import { shareEqual } from '../../src/util/share';
 import { post, ready, useUiState } from './host';
 import { AgentRow } from './Rows';
+import { keepOnly } from './selection';
 import { SpacesSection } from './Spaces';
 import { Banner, Disconnected, Versions } from './Status';
 import { Icon, plural } from './ui';
@@ -196,6 +197,12 @@ export function App() {
     ready();
     return () => window.removeEventListener('message', onMessage);
   }, []);
+  useEffect(() => {
+    // Panes closed or gone from the view leave the selection.
+    if (state) {
+      keepOnly(new Set(state.spaces.flatMap((sp) => [...sp.agents, ...sp.shells].map((p) => p.id))));
+    }
+  }, [state]);
   if (!state) {
     // Until the extension sends its first state (a moment after the view opens).
     return (
@@ -237,7 +244,7 @@ export function App() {
             </div>
             <div className="attention">
               {state.attention.map((a) => (
-                <AgentRow key={a.id} p={a} attention expanded onExpand={() => undefined} />
+                <AgentRow key={a.id} p={a} attention />
               ))}
             </div>
           </>

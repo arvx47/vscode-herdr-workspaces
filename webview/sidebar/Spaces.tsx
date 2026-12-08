@@ -263,7 +263,7 @@ function ShellGroup({ sp, ui, update }: { sp: SpaceView; ui: UiState; update: Up
       {open && (
         <div className="shells">
           {sp.shells.map((p) => (
-            <ShellRow key={p.id} p={p} reorder={shellOrder} expanded={!!ui.expanded[p.id]} onExpand={(o) => update((u) => ({ ...u, expanded: { ...u.expanded, [p.id]: o } }))} />
+            <ShellRow key={p.id} p={p} reorder={shellOrder} />
           ))}
         </div>
       )}
@@ -274,12 +274,7 @@ function ShellGroup({ sp, ui, update }: { sp: SpaceView; ui: UiState; update: Up
 /** A card's rows: the agents, then the Shells group; or all in one list (herdr.separateAgentsAndShells off). */
 function SpaceRows({ sp, ui, update }: { sp: SpaceView; ui: UiState; update: Update }) {
   const row = (p: PaneView, reorder: Reorder | undefined) => {
-    const props = {
-      p,
-      reorder,
-      expanded: !!ui.expanded[p.id],
-      onExpand: (o: boolean) => update((u) => ({ ...u, expanded: { ...u.expanded, [p.id]: o } })),
-    };
+    const props = { p, reorder };
     if (p.kind === 'agent') {
       return <AgentRow key={p.id} {...props} />;
     }

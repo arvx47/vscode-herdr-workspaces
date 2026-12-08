@@ -43,7 +43,7 @@ export function IconButton(props: { icon: string; title: string; label?: string;
  * Props that make an element act as a button for the mouse and keyboard (Enter, Space), and a stop for the
  * arrow-key navigation (data-nav).
  */
-export function pressable(onPress: () => void, extra: { expanded?: boolean; onKey?: (e: KeyboardEvent) => void } = {}) {
+export function pressable(onPress: (e: MouseEvent | KeyboardEvent) => void, extra: { expanded?: boolean; onKey?: (e: KeyboardEvent) => void } = {}) {
   return {
     role: 'button',
     tabIndex: 0,
@@ -51,7 +51,7 @@ export function pressable(onPress: () => void, extra: { expanded?: boolean; onKe
     'aria-expanded': extra.expanded,
     onClick: (e: MouseEvent) => {
       e.stopPropagation();
-      onPress();
+      onPress(e);
     },
     onKeyDown: (e: KeyboardEvent) => {
       if (e.target !== e.currentTarget) {
@@ -59,7 +59,7 @@ export function pressable(onPress: () => void, extra: { expanded?: boolean; onKe
       }
       if (e.key === 'Enter' || e.key === ' ') {
         e.preventDefault();
-        onPress();
+        onPress(e);
       } else if (extra.onKey) {
         extra.onKey(e);
       }

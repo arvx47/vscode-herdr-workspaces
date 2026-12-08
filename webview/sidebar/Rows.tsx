@@ -1,8 +1,9 @@
-// Agent and shell rows: two lines (name + status, then one line of context); the chevron reveals the rest.
+// Agent and shell rows: two lines (name + status, then one line of context). Needs you cards show more (their screen).
 import { memo, useState } from 'react';
 import type { DragEvent, KeyboardEvent, ReactNode } from 'react';
 import type { PaneView } from '../../src/sidebar/viewState';
 import { post, useClock } from './host';
+import { pickClick, useSelection } from './selection';
 import { AgentLogo, Icon, IconButton, menuContext, pressable, Since } from './ui';
 
 const STATUS_LABEL: Record<string, string> = { blocked: 'Blocked', done: 'Done', working: 'Working', idle: 'Idle', unknown: 'Unknown' };
@@ -68,9 +69,7 @@ export interface Reorder {
 
 interface RowProps {
   p: PaneView;
-  expanded: boolean;
-  onExpand: (open: boolean) => void;
-  /** In the Needs you list: always expanded, with its space's name. */
+  /** In the Needs you list: open (its screen or full description, and folder), with its space's name. */
   attention?: boolean;
   /** The row can be dragged to another place in its list. */
   reorder?: Reorder;
@@ -147,12 +146,12 @@ export function useDragMove(id: string, reorder: Reorder | undefined) {
 }
 
 /**
- * What every row shares: the frame, click to attach, the right-click menu, keyboard expand/collapse. The whole row
+ * What every row shares: the frame, click to attach, the right-click menu, keyboard moves. The whole row
  * takes a mouse click; for the keyboard and screen readers the button is the name (`line1` gets it), so the row's
- * own buttons (Review, the chevron) sit beside it rather than inside another button. `label` is what a screen
+ * own buttons (Review) sit beside it rather than inside another button. `label` is what a screen
  * reader says for it: the name and its status.
  */
-function RowFrame(props: RowProps & { className: string; label: string; avatar: ReactNode; line1: (name: ReactNode) => ReactNode; body: ReactNode; side: ReactNode }) {
+function RowFrame(props: RowProps & { open: boolean; className: string; label: string; avatar: ReactNode; line1: (name: ReactNode) => ReactNode; body: ReactNode; side: ReactNode }) {
   const { p } = props;
   const drag = useDragMove(p.id, props.reorder);
   let cls = `row ${props.className}${drag.cls}`;
@@ -162,24 +161,44 @@ function RowFrame(props: RowProps & { className: string; label: string; avatar: 
   if (p.active) {
     cls += ` active-${p.active}`;
   }
-  if (props.expanded) {
+  if (props.open) {
     cls += ' open';
   }
-  const open = () => post('attach', { spaceId: p.spaceId, paneId: p.id });
+  // A dot under the tile, like the macOS Dock's under an open app (panel.css .row.in-tab).
+  if (p.attached) {
+    cls += ' in-tab';
+  }
+  const picked = useSelection();
+  const selected = picked.has(p.id);
+  if (selected) {
+    cls += ' selected';
+  }
+  const open = (e?: { shiftKey: boolean; metaKey: boolean; ctrlKey: boolean }) => {
+    if (pickClick(p.id, e)) {
+      return;
+    }
+    post('attach', { spaceId: p.spaceId, paneId: p.id });
+  };
+  // Right-click on one of two or more picked rows acts on all of them (package.json's webviewSection == panes).
+  let menu = menuContext({ webviewSection: p.kind, spaceId: p.spaceId, paneId: p.id, spaceHere: p.spaceMounted });
+  if (selected && picked.size > 1) {
+    menu = menuContext({ webviewSection: 'panes', spaceId: p.spaceId, paneId: p.id, paneIds: [...picked] });
+  }
   let hint = 'Click to open it in a terminal tab';
   if (p.attached) {
-    hint = 'Click to show its terminal tab';
+    hint = 'Open in a tab in this window (the dot under its icon). Click to show it';
   }
+  hint += '. Cmd+click or Shift+click picks several for the right-click menu';
   if (props.reorder) {
     hint += '. Drag it, or Alt+Up/Down, to move it';
-  }
-  if (p.more && !props.attention) {
-    hint += '. Right/Left shows or hides its details';
   }
   if (p.reviewable) {
     hint += '. R reviews its changes';
   }
   let label = props.label;
+  if (p.attached) {
+    label += TAB_SPOKEN;
+  }
   if (p.focused) {
     label += FOCUS_SPOKEN;
   }
@@ -200,9 +219,6 @@ function RowFrame(props: RowProps & { className: string; label: string; avatar: 
             .find((r) => !r.closest('.attention'))
             ?.querySelector<HTMLElement>('.row-hit') ?? undefined,
       );
-    } else if (!props.attention && p.more && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) {
-      e.preventDefault();
-      props.onExpand(e.key === 'ArrowRight');
     } else if (p.reviewable && reviewKey(e)) {
       // R: Review, without tabbing to its icon (Up/Down navigation stops only on names and headings).
       e.preventDefault();
@@ -214,8 +230,9 @@ function RowFrame(props: RowProps & { className: string; label: string; avatar: 
       className={cls}
       data-pane={p.id}
       title={`${p.name}\n${hint}`}
-      data-vscode-context={menuContext({ webviewSection: p.kind, spaceId: p.spaceId, paneId: p.id, spaceHere: p.spaceMounted })}
-      onClick={open}
+      data-vscode-context={menu}
+      aria-selected={selected || undefined}
+      onClick={(e) => open(e)}
       {...drag.source}
       {...drag.target}
     >
@@ -236,6 +253,9 @@ function RowFrame(props: RowProps & { className: string; label: string; avatar: 
     </div>
   );
 }
+
+/** Added to a row's spoken name when the pane has a terminal tab in this window (the dot under its tile is hidden). */
+const TAB_SPOKEN = ', open in a tab';
 
 /** Herdr's own focus (the pane or space focused in the Herdr app): a small eye after the name, in the muted color. */
 export function HerdrFocus() {
@@ -272,47 +292,16 @@ function spokenState(name: string, state: string, since: number | undefined): st
   return `${name}, ${state}`;
 }
 
-function Expander({ p, open, onExpand }: { p: PaneView; open: boolean; onExpand: (open: boolean) => void }) {
-  // Nothing more to show: keep its place so the row's other buttons line up with the rows around it.
-  if (!p.more) {
-    return <span className="expander" aria-hidden="true" />;
-  }
-  let icon = 'chevron-down';
-  let title = 'Show details';
-  if (open) {
-    icon = 'chevron-up';
-    title = 'Hide details';
-  }
-  return <IconButton className="expander" icon={icon} title={title} label={`${title}: ${p.name}`} expanded={open} onClick={() => onExpand(!open)} />;
-}
-
-/** Expanded-only extras: chips, then the folder when it isn't the space's. */
+/** Needs you cards only: the folder when it isn't the space's. */
 function Extras({ p }: { p: PaneView }) {
-  const hasChips = !!p.tab || p.chips.length > 0;
+  if (!p.cwd) {
+    return null;
+  }
   return (
-    <>
-      {hasChips && (
-        <div className="chips">
-          {p.tab && (
-            <span className="chip">
-              <Icon name="window" />
-              {p.tab}
-            </span>
-          )}
-          {p.chips.map((c) => (
-            <span className="chip" key={c}>
-              {c}
-            </span>
-          ))}
-        </div>
-      )}
-      {p.cwd && (
-        <div className="cwd" title={p.cwd}>
-          <Icon name="folder" />
-          {p.cwd}
-        </div>
-      )}
-    </>
+    <div className="cwd" title={p.cwd}>
+      <Icon name="folder" />
+      {p.cwd}
+    </div>
   );
 }
 
@@ -331,7 +320,7 @@ function Lines({ lines }: { lines: string[] }) {
 
 function AgentRowView(props: RowProps) {
   const { p } = props;
-  const open = props.attention || (props.expanded && p.more);
+  const open = !!props.attention;
   const status = p.status ?? 'unknown';
   let cls = `agent st-${status}`;
   if (p.framed && !props.attention) {
@@ -372,7 +361,7 @@ function AgentRowView(props: RowProps) {
     story = <div className="headline">{p.headline}</div>;
   }
   // The row's description when herdr.agentDescription chose one (Claude Haiku's summary, or your last message):
-  // one line collapsed; open, the same text in full in the dark box the screen's lines use, and nothing else beside it.
+  // one line in the row (the whole text in its tooltip); in Needs you, in full in the dark box the screen's lines use.
   let desc: { line: ReactNode; full: ReactNode; title: string } | undefined;
   if (p.summary) {
     desc = {
@@ -388,7 +377,7 @@ function AgentRowView(props: RowProps) {
           {p.summary.text} <Since t={p.summary.at} />
         </>
       ),
-      title: 'Summary by Claude Haiku (herdr.agentDescription)',
+      title: `Summary by Claude Haiku (herdr.agentDescription): ${p.summary.text}`,
     };
   } else if (p.request) {
     desc = { line: p.request, full: p.request, title: `You asked: ${p.request}` };
@@ -430,7 +419,7 @@ function AgentRowView(props: RowProps) {
   return (
     <RowFrame
       {...props}
-      expanded={!!open}
+      open={open}
       className={cls}
       label={spokenState(p.name, stateText, p.since)}
       avatar={
@@ -453,7 +442,6 @@ function AgentRowView(props: RowProps) {
               <IconButton icon="diff" title="Review the changes in this agent's folder" onClick={() => post('review', { spaceId: p.spaceId, paneId: p.id })} />
             </span>
           )}
-          {!props.attention && <Expander p={p} open={!!open} onExpand={props.onExpand} />}
         </>
       }
     />
@@ -492,18 +480,6 @@ function ShellRowView(props: RowProps) {
   } else if (sh?.typed) {
     main = <Cmd sigil="›" text={sh.typed} typed />;
   }
-  const open = props.expanded && p.more;
-  let body = main;
-  if (open) {
-    body = (
-      <>
-        {main}
-        {sh?.command && sh.typed && <Cmd sigil="›" text={sh.typed} typed />}
-        <Lines lines={sh?.output ?? []} />
-        <Extras p={p} />
-      </>
-    );
-  }
   const showSince = !!sh?.changedAt && (st === 'live' || st === 'running');
   let shellTitle = SHELL_PILL[st];
   if (showSince) {
@@ -512,7 +488,7 @@ function ShellRowView(props: RowProps) {
   return (
     <RowFrame
       {...props}
-      expanded={open}
+      open={false}
       className={`shell sh-${st}`}
       label={`${p.name}, shell, ${SHELL_SPOKEN[st]}`}
       avatar={
@@ -530,19 +506,18 @@ function ShellRowView(props: RowProps) {
           </span>
         </div>
       )}
-      body={body}
-      side={<Expander p={p} open={open} onExpand={props.onExpand} />}
+      body={main}
+      side={null}
     />
   );
 }
 
 /**
  * A row redraws only when what it shows changed: its pane (the same object while unchanged, shareEqual() in App.tsx),
- * whether it's open, and the list it moves in. `onExpand` is left out: it's made anew each time but always does the
- * same (it changes this row's open state through the stable `update`).
+ * whether it's a Needs you card, and the list it moves in.
  */
 function sameRow(a: RowProps, b: RowProps): boolean {
-  return a.p === b.p && a.expanded === b.expanded && a.attention === b.attention && a.reorder?.key === b.reorder?.key;
+  return a.p === b.p && a.attention === b.attention && a.reorder?.key === b.reorder?.key;
 }
 export const AgentRow = memo(AgentRowView, sameRow);
 export const ShellRow = memo(ShellRowView, sameRow);

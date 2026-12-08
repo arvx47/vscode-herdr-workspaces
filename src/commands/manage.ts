@@ -16,6 +16,7 @@ import { branchFromInput, branchProblem } from './branchName';
 import { ClosedWorktree, closedWorktrees, herdrWorktreeRepos, linkedWorktrees, worktreeLabel, worktreeListFolders } from './worktreeList';
 import type { WorktreeState } from '../util/gitInfo';
 import { recentFolders } from './recentFolders';
+import { closePlan } from './closePlan';
 import { tildePath } from '../util/paths';
 import { AgentProfile, profileOfAgent, worktreeAgent } from '../agents/agentProfiles';
 
@@ -1126,6 +1127,45 @@ export async function closeInHerdr(deps: ManageDeps, target: { space: Space; pan
   await (only && tab ? deps.actions.closeTab(tab.id) : deps.actions.closePane(pane.id)).catch((e) =>
     vscode.window.showErrorMessage(`${MESSAGE_PREFIX}: couldn't close "${name}": ${err(e)}`),
   );
+}
+
+/** Close several panes picked in the sidebar (Cmd/Shift+click) in Herdr, after one confirmation. */
+export async function closePanes(deps: ManageDeps, paneIds: string[]) {
+  const plan = closePlan(deps.spaces(), paneIds);
+  if (!plan.panes.length) {
+    return;
+  }
+  const parts: string[] = [];
+  if (plan.agents) {
+    parts.push(`${plan.agents} agent${plan.agents > 1 ? 's' : ''}`);
+  }
+  if (plan.shells) {
+    parts.push(`${plan.shells} shell${plan.shells > 1 ? 's' : ''}`);
+  }
+  const names = plan.panes.map(({ space, tab, pane }) => `• ${space.label}: ${paneName(tab, pane)}`).join('\n');
+  let emptied = '';
+  if (plan.emptied.length) {
+    emptied = `\n\nHerdr closes a space with its last pane, so ${plan.emptied.map((s) => `"${s.label}"`).join(', ')} will close too.`;
+  }
+  const ok = await vscode.window.showWarningMessage(
+    `Close ${parts.join(' and ')}${inDriver(deps.capabilities)}?`,
+    { modal: true, detail: `${names}\n\nThey will stop. Closing their VS Code tabs instead keeps them running${keptWhere(deps)}.${emptied}` },
+    'Close All',
+  );
+  if (!ok) {
+    return;
+  }
+  const failed: string[] = [];
+  const tabNames = new Map(plan.panes.map(({ tab, pane }) => [pane.id, paneName(tab, pane)]));
+  for (const tab of plan.tabs) {
+    await deps.actions.closeTab(tab.id).catch((e) => failed.push(`${tab.label || tab.id}: ${err(e)}`));
+  }
+  for (const pane of plan.loose) {
+    await deps.actions.closePane(pane.id).catch((e) => failed.push(`${tabNames.get(pane.id) ?? pane.id}: ${err(e)}`));
+  }
+  if (failed.length) {
+    vscode.window.showErrorMessage(`${MESSAGE_PREFIX}: couldn't close ${failed.length} of them: ${failed.join('; ')}`);
+  }
 }
 
 /** Where a pane keeps running when only its tab closes. */

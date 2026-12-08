@@ -407,6 +407,13 @@ body.vscode-high-contrast .space-children { border-left: 1px dashed var(--vscode
   --tile-border: color-mix(in srgb, var(--c) var(--mix-5), transparent);
 }
 .agent-logo { width: 17px; height: 17px; display: block; }
+/* The pane has a terminal tab in this window: a neutral dot under its tile, like the macOS Dock's under an open app.
+   It sits in the row's bottom padding, so the row keeps its size. */
+.row.in-tab > .avatar::after {
+  content: ""; position: absolute; left: 50%; bottom: -6px;
+  width: 4px; height: 4px; margin-left: -2px; border-radius: 50%;
+  background: color-mix(in srgb, var(--fg) var(--mix-7), transparent);
+}
 .shell .avatar { color: var(--muted); --tile-bg: var(--fill); --tile-border: var(--card-border); }
 /* Spaces of other windows (or of none): a working agent's icon stays still, the motion is for this window's agents. */
 .space.not-here .state .spin { animation: none; }
@@ -485,19 +492,8 @@ body.vscode-high-contrast .space-children { border-left: 1px dashed var(--vscode
 .side { display: flex; align-items: center; gap: 1px; margin-top: -1px; }
 /* 24px to click, laid out as 20px (negative margins), so the column keeps its width. Dimmed at rest, but not
    below what an icon needs to stay readable. */
-.expander { width: 24px; height: 24px; margin: -2px; opacity: .8; }
-.row:hover .expander, .row.open .expander, .expander:focus-visible { opacity: 1; }
 .shell .avatar { width: 24px; height: 24px; border-radius: var(--r-sm); margin: var(--sp-1) 0 0 var(--sp-1); }
 .shell .avatar .codicon { font-size: var(--ic-lg); }
-.chips { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-top: var(--sp-2); }
-.chip {
-  display: inline-flex; align-items: center; gap: var(--sp-1);
-  font-size: var(--fs-sm); padding: 0 var(--sp-3); border-radius: var(--r-sm); line-height: 17px;
-  color: var(--muted);
-  background: var(--fill);
-  max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-}
-.chip .codicon { font-size: var(--ic-sm); }
 
 .cmd {
   display: flex; align-items: center; gap: var(--sp-2);
@@ -560,6 +556,8 @@ body.vscode-high-contrast .space-children { border-left: 1px dashed var(--vscode
 .attention .row.active-now.st-blocked, .attention .row.active-now.st-done { background: color-mix(in srgb, var(--c) var(--mix-4), transparent); }
 .row.active-recent { border-color: color-mix(in srgb, var(--fg) var(--mix-4), transparent); }
 .row.framed.active-recent, .attention .row.active-recent { border-color: color-mix(in srgb, var(--fg) var(--mix-5), var(--c)); }
+/* Picked with Cmd/Shift+click for a right-click action on several rows: the list selection color, a dashed border. */
+.row.selected, .row.selected:hover { background: var(--vscode-list-inactiveSelectionBackground, color-mix(in srgb, var(--fg) var(--mix-3), transparent)); border-color: var(--sel); border-style: dashed; }
 
 /* An agent that just turned blocked or done (Rows.tsx FRESH_MS): its frame flashes a few times. */
 .row.fresh.framed, .attention .row.fresh { animation: fresh 1.1s ease-out 3; }

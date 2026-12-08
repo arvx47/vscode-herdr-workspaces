@@ -39,7 +39,6 @@ export function ready() {
 export interface UiState {
   open: Record<string, boolean>;
   shellsOpen: Record<string, boolean>;
-  expanded: Record<string, boolean>;
   usageOpen?: boolean;
   othersOpen?: boolean;
   elsewhereOpen?: boolean;
@@ -50,7 +49,6 @@ function loadUi(): UiState {
   return {
     open: saved.open ?? {},
     shellsOpen: saved.shellsOpen ?? {},
-    expanded: saved.expanded ?? {},
     usageOpen: saved.usageOpen,
     othersOpen: saved.othersOpen,
     elsewhereOpen: saved.elsewhereOpen,

@@ -35,6 +35,8 @@
   "command.reopenClosedTab": "Reopen Closed Tab (Cockpit Tabs and Editors)",
   "command.rename": "Rename…",
   "command.closeInHerdr": "Close in Herdr…",
+  "command.closePanes": "Close Selected in Herdr…",
+  "command.attachPanes": "Open Selected in Tabs",
   "command.newSpace": "New Space…",
   "command.newSpaceHere": "New Space in This Window's Folder…",
   "command.newWorktree": "New Worktree…",

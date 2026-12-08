@@ -43,10 +43,6 @@ export interface PaneView {
   active?: 'now' | 'recent';
   /** An attach terminal for this pane is open in VS Code. */
   attached: boolean;
-  /** Tab label when it adds information (not a bare number, not the name, nor the agent's). */
-  tab?: string;
-  /** Extra metadata worth a chip: model, $tokens. */
-  chips: string[];
   /** Agents: one-line summary of the latest reply (Claude's "※ recap", else the last line). */
   headline?: string;
   /**
@@ -75,8 +71,6 @@ export interface PaneView {
    * the branch's commits too), or git hasn't said yet. False when its folder is known to be clean.
    */
   reviewable?: boolean;
-  /** Expanding the row shows something its two lines don't: without it the row has no chevron. */
-  more: boolean;
   /** Its space's name (shown on Needs you rows, which sit outside their space). */
   spaceLabel: string;
   /** Its space's folder is open in this window: right-click offers Attach, else where to open it. */
@@ -262,14 +256,6 @@ function tilde(p?: string): string | undefined {
   }
   return tildePath(p);
 }
-/** The tab's label when it says something the names don't: not a bare number, not one of them in other case. */
-function meaningfulTab(tab: Tab | undefined, ...names: (string | undefined)[]): string | undefined {
-  if (!tab || /^\d+$/.test(tab.label) || names.some((n) => !!n && tab.label.toLowerCase() === n.toLowerCase())) {
-    return undefined;
-  }
-  return tab.label;
-}
-
 /** The pane's folder, unless it's the space's own. */
 function ownCwd(p: Pane, space: Space): string | undefined {
   if (!p.cwd || p.cwd === space.cwd) {
@@ -731,16 +717,6 @@ function agentView(space: Space, tab: Tab | undefined, p: Pane, i: ViewInputs): 
   if (parts.own && parts.base !== name) {
     agentName = parts.base;
   }
-  // A tab named after the agent ("claude", "Claude (work)") says nothing its logo and name don't.
-  // Not the label we keep in step with the tab's name (herdrTabLabel): that's the name again.
-  let herdrLabel: string | undefined;
-  if (tab) {
-    herdrLabel = herdrLabelFor(tab, p);
-  }
-  const tabLabel = meaningfulTab(tab, name, parts.base, kind, tabName(tab, p), herdrLabel);
-  const chips = [p.tokens.model, ...Object.entries(p.tokens).filter(([k]) => k !== 'model').map(([, v]) => v)].filter(
-    (x): x is string => !!x,
-  );
   let gist = headline(lines);
   let preview: string[] = [];
   let question: string | undefined;
@@ -764,19 +740,8 @@ function agentView(space: Space, tab: Tab | undefined, p: Pane, i: ViewInputs): 
   const reviewable = !!space.worktree?.is_linked_worktree || (!!git && git.changes > 0);
   const request = i.request?.(p.id);
   const summary = i.summary?.(p.id);
-  // Collapsed, the row shows your last message, else the task, else the gist; expanded, all of them plus the
-  // screen, chips and folder.
-  // Open, a row shows its one description in full (plus chips and folder): with a chosen one (a summary, your last
-  // message) nothing else, so only a long one, or chips and a folder, are worth a chevron.
-  let more = !!tabLabel || chips.length > 0 || !!cwd;
-  if (summary) {
-    // The whole summary, with its age.
-    more = true;
-  } else if (request) {
-    more ||= request.length > 60;
-  } else {
-    more ||= preview.length > 0 || (!!detail && !!gist && gist !== detail);
-  }
+  // The row shows your last message, else the task, else the gist; a Needs you card also the screen and folder.
+  // No chips for the Herdr tab or metadata (the user found them repetitive, 0.4.28).
   return {
     id: p.id,
     spaceId: space.id,
@@ -790,8 +755,6 @@ function agentView(space: Space, tab: Tab | undefined, p: Pane, i: ViewInputs): 
     since: i.since(p.id),
     focused: p.focused,
     attached: i.attached(p.id),
-    tab: tabLabel,
-    chips,
     headline: gist,
     question,
     request,
@@ -799,7 +762,6 @@ function agentView(space: Space, tab: Tab | undefined, p: Pane, i: ViewInputs): 
     preview,
     cwd,
     reviewable,
-    more,
     spaceLabel: space.label,
     spaceMounted: i.mounted(space),
     needs: false,
@@ -810,16 +772,12 @@ function agentView(space: Space, tab: Tab | undefined, p: Pane, i: ViewInputs): 
 function shellView(space: Space, tab: Tab | undefined, p: Pane, i: ViewInputs): PaneView {
   const act = i.activity(p.id);
   const name = paneName(tab, p);
-  const tabLabel = meaningfulTab(tab, name);
-  const chips = Object.values(p.tokens);
   const cwd = ownCwd(p, space);
   // Nothing read yet: an unknown state with no output.
   let shell: PaneView['shell'] = { state: 'unknown', output: [], failed: false };
   if (act) {
     shell = { state: act.state ?? 'unknown', command: act.command, typed: act.typed, output: act.output, failed: act.failed, changedAt: act.changedAt };
   }
-  // Collapsed, the row shows the command or else what's typed; expanded, both plus output, chips and folder.
-  const more = shell.output.length > 0 || (!!shell.command && !!shell.typed) || !!tabLabel || chips.length > 0 || !!cwd;
   return {
     id: p.id,
     spaceId: space.id,
@@ -827,12 +785,9 @@ function shellView(space: Space, tab: Tab | undefined, p: Pane, i: ViewInputs): 
     name,
     focused: p.focused,
     attached: i.attached(p.id),
-    tab: tabLabel,
-    chips,
     preview: [],
     shell,
     cwd,
-    more,
     spaceLabel: space.label,
     spaceMounted: i.mounted(space),
     needs: false,

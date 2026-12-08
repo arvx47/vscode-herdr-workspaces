@@ -5,6 +5,22 @@ Versions up to 0.1.2 were published as **Herdr Hub** (`sriharirao.herdr-hub`).
 
 From 0.4.0 this fork is published as **Herdr Workspaces** (`arvx47.herdr-workspaces`), separately from upstream Herdr Cockpit (`sriharirao.herdr-cockpit`, 0.2.x).
 
+## 0.4.29
+
+- **No more details dropdown on rows.** Agent and shell rows lose their chevron and always show their two lines; hover a row's second line to read all of it. Needs you cards still show the agent's screen.
+
+## 0.4.28
+
+- **No more badges in a row's details.** Opening an agent or shell no longer shows chips for its Herdr tab, model or other metadata, which repeated what the row already says.
+
+## 0.4.26
+
+- **See which panes have a tab open.** A small dot under an agent's or shell's icon, like the macOS Dock's under an open app, means it's open in a terminal tab in this window.
+
+## 0.4.24
+
+- **Pick several agents and shells at once.** Cmd+click or Shift+click rows in the sidebar, then right-click one of them to open them all in tabs or close them all in Herdr after one question.
+
 ## 0.4.23
 
 - **Copying long lines keeps them whole.** A copy from a Herdr tab used to break a long line at the edge of every row; the tab now asks Herdr which rows are wrapped first. (Claude Code breaks its own replies into lines, so those still copy as it printed them.)

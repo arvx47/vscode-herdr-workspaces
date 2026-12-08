@@ -18,7 +18,7 @@ import type { Links } from '../windows/links';
 import { binaryFound, serverStatus } from '../drivers/herdr/connection';
 import { HERDR_PROTOCOL } from '../drivers/herdr/herdrTypes';
 import { showHelp } from '../sidebar/help';
-import { closeInHerdr, deleteWorktreeSpace, ManageDeps, newSpace, newTab, newWorktree, rename, reopenTab, reopenWorktree, splitPane, worktreeMenu } from './manage';
+import { closeInHerdr, closePanes, deleteWorktreeSpace, ManageDeps, newSpace, newTab, newWorktree, rename, reopenTab, reopenWorktree, splitPane, worktreeMenu } from './manage';
 import { pickClaudeAccount, setUpClaudeUsage } from '../agents/usageSetup';
 import { ClaudeAccount, claudeAccountKey } from '../agents/usage';
 import { DOWN_TEXT, fileReference } from './notices';
@@ -36,7 +36,25 @@ function shellQuote(s: string): string {
 
 /** What a command acts on: from the webview, its context menu, or nothing (then ask). */
 /** `status`: Jump to Agent Needing Attention goes only through agents in that state (the sidebar's blocked or done counter). */
-export type Target = { spaceId?: string; paneId?: string; account?: string; status?: 'blocked' | 'done' | 'working' };
+export type Target = {
+  spaceId?: string;
+  paneId?: string;
+  account?: string;
+  status?: 'blocked' | 'done' | 'working';
+  /** The rows picked with Cmd/Shift+click, from the sidebar's right-click menu (webviewSection == panes). */
+  paneIds?: string[];
+};
+
+/** The panes a multi-row action works on: the picked ones, else the one clicked. */
+function pickedPanes(t?: Target): string[] {
+  if (Array.isArray(t?.paneIds)) {
+    return t.paneIds.filter((id): id is string => typeof id === 'string');
+  }
+  if (t?.paneId) {
+    return [t.paneId];
+  }
+  return [];
+}
 
 export interface CommandDeps {
   ctx: vscode.ExtensionContext;
@@ -527,6 +545,17 @@ export class Commands {
       vscode.commands.registerCommand('herdr.closeInHerdr', async (t?: Target) => {
         const it = itemOf(t);
         if (it) await closeInHerdr(d.manage, it);
+      }),
+      vscode.commands.registerCommand('herdr.closePanes', async (t?: Target) => {
+        await closePanes(d.manage, pickedPanes(t));
+      }),
+      vscode.commands.registerCommand('herdr.attachPanes', async (t?: Target) => {
+        for (const id of pickedPanes(t)) {
+          const hit = findPane(d.model(), id);
+          if (hit) {
+            await d.flow.attachPane(hit.space, hit.pane);
+          }
+        }
       }),
       vscode.commands.registerCommand('herdr.openSettings', () =>
         vscode.commands.executeCommand('workbench.action.openSettings', `@ext:${d.ctx.extension.id}`),
